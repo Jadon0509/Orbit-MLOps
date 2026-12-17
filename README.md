@@ -56,4 +56,4 @@ curl -X POST http://127.0.0.1:8103/api -H 'Content-Type: application/json' -d '{
 
 The dashboard and API share the same Python functions. Export JSON downloads the current result. The included tests use local fixtures and require no external service.
 
-[Harshit Singh Jadon](https://jadon0509.github.io/) · [LinkedIn](https://www.linkedin.com/in/harshit-singh-jadon-3132b3226)
+[Harshit Singh Jadon](https://jadon0509.github.io/) · [LinkedIn](https://www.linkedin.com/in/jadon-harshit-singh)
