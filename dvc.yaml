@@ -1,0 +1,11 @@
+stages:
+  compare:
+    cmd: python engine.py --track
+    deps:
+      - app.py
+      - engine.py
+      - advanced.txt
+      - requirements.txt
+    metrics:
+      - evaluation.json:
+          cache: false
