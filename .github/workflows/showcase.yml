@@ -1,0 +1,65 @@
+name: Model and dashboard
+on:
+  push:
+    branches: [main]
+    paths: [engine.py, app.py, service.py, dashboard.jsx, tour.cjs, advanced.txt, requirements.txt, Dockerfile, knowledge.json, sample.csv, dvc.yaml, .github/workflows/showcase.yml]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 4 * * 1"
+permissions:
+  contents: read
+concurrency:
+  group: showcase
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build and exercise Python model
+        run: |
+          docker build -t showcase .
+          docker run -d --name service -p 127.0.0.1:8000:8000 showcase
+          docker cp service:/app/public .
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:8000/health
+          curl -fsS -H 'Content-Type: application/json' -d '{"action":"evaluate"}' http://127.0.0.1:8000/analyze > response.json
+          python -c 'import json; assert json.load(open("response.json"))["stats"]'
+          python -c 'import json; p="public/results.json"; d=json.load(open(p)); d["local"]=False; json.dump(d,open(p,"w"),indent=2)'
+      - name: Reproduce candidate training and retain experiment history
+        run: |
+          docker run --name tracking -v "$PWD/dvc.yaml:/app/dvc.yaml:ro" showcase sh -c 'dvc init --no-scm && dvc repro'
+          docker cp tracking:/app/experiments.db .
+          docker cp tracking:/app/evaluation.json .
+          docker cp tracking:/app/dvc.lock .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: candidate-comparison
+          path: |
+            experiments.db
+            evaluation.json
+            dvc.lock
+
+      - name: Record browser walkthrough and check narrow layout
+        run: |
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install ffmpeg
+          node tour.cjs
+          test -s public/walkthrough.webm
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deploy
